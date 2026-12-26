@@ -1,6 +1,6 @@
 id=shennong_aeropulse
 name=Shennong AeroPulse (8Gen3 定制能效脉冲调度)
-version=v1.0-custom
-versionCode=100
+version=v1.1-custom
+versionCode=110
 author=AeroPulse for Shennong
-description=专为小米 14 Pro (shennong / SM8650) 与临时 Root 打造的四丛集能效甜点 + 软温控闭环调度，深度适配《真实赛车3》120帧稳帧、GKD/DSHGO 双无障碍、电商后台压制与 AI 应用低功耗。对接 Scene 外部调度，零系统分区修改。
+description=专为小米 14 Pro (shennong / SM8650) 与临时 Root 打造的四丛集能效脉冲 + 软温控闭环调度。v1.1 专项优化 HyperOS 2K 控制中心下拉零延迟零掉帧、Airplane Mode 专注 + QQ音乐低功耗底噪压制，以及《真实赛车3》120帧稳帧与 GKD/DSHGO 双无障碍响应。

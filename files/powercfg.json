@@ -1,8 +1,8 @@
 {
-  "name": "Shennong AeroPulse v1.0 (定制版)",
+  "name": "Shennong AeroPulse v1.1 (定制版)",
   "author": "AeroPulse SM8650",
-  "version": "1.0.0",
-  "versionCode": 100,
+  "version": "1.1.0",
+  "versionCode": 110,
   "features": {
     "strict": true,
     "pedestal": false
@@ -10,5 +10,5 @@
   "module": "shennong_aeropulse",
   "state": "/data/adb/shennong_aeropulse/current_mode",
   "entry": "/data/powercfg.sh",
-  "projectUrl": ""
+  "projectUrl": "https://github.com/esch30636/ShennongAeroPulse"
 }

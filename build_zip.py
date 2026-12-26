@@ -6,7 +6,7 @@ import os
 import zipfile
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-OUT_ZIP = os.path.join(os.path.dirname(ROOT), "ShennongAeroPulse_v1.0.zip")
+OUT_ZIP = os.path.join(os.path.dirname(ROOT), "ShennongAeroPulse_v1.1.zip")
 
 INCLUDE_FILES = [
     "module.prop",

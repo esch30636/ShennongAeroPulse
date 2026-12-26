@@ -7,7 +7,7 @@ GUARD_PID="$STATE_DIR/guard.pid"
 ZONE_FILE="$STATE_DIR/thermal_zone"
 
 echo "=============================================="
-echo "  Shennong AeroPulse v1.0 即时激活与自检"
+echo "  Shennong AeroPulse v1.1 即时激活与自检"
 echo "=============================================="
 
 # 立即执行 init（若尚未生效则激活；若已运行则重置至 balance 并校验守护进程）

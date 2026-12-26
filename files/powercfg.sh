@@ -1,13 +1,19 @@
 #!/system/bin/sh
 # ==============================================================================
-# Shennong AeroPulse v1.0 (Custom Edition)
+# Shennong AeroPulse v1.1 (Custom Edition)
 # Target: Xiaomi 14 Pro (shennong / Snapdragon 8 Gen 3 SM8650 / 1+3+2+2)
-# Profile Focus:
-#   - Daily / AI (ChatGPT, Gemini, Qwen) / IM / Music: ultra-cool sweet spot
-#   - Shopping bloatware & Video feeds (Douyin, Bili): smooth 120Hz + tight bg cap
-#   - Accessibility (GKD, DSHGO): responsive system-background + crisp A520
-#   - Racing (Real Racing 3 120fps): steady single-thread pacing & cool GPU
-#   - PRoot / Heavy burst (DSHGO local sandbox): full burst on demand
+# v1.1 Key Upgrades:
+#   1. Zero-lag HyperOS 2K Control Center pull-down:
+#      - up_rate_limit_us=0 across ALL 4 clusters (instant burst, 0W idle cost)
+#      - foreground & sf uclamp.latency_sensitive=1 and uclamp.max=max
+#      - GPU burst ceiling raised to 590MHz (powersave) / 680MHz (balance) with
+#        aggressive idle_timer (48~64ms) for 2K Gaussian Blur without idle waste
+#   2. Ultra-low-power Focus + Audio (Airplane Mode + QQ Music):
+#      - powersave top-app uclamp.min=0 + explicit rtg_boost_freq=0 on A720/X4
+#        (fixes stale RTG boost sticky bug when switching down from performance!)
+#      - WALT sched_min_task_util_for_boost/colocation cleanly separates light
+#        continuous focus animations (stay on A520) from Control Center bursts
+#   3. Real Racing 3 120fps cool pacing & GKD/DSHGO dual-accessibility headroom
 # ==============================================================================
 
 ACTION="$1"
@@ -83,7 +89,7 @@ detect_clusters() {
     fi
 }
 
-# 配置单丛集频段与 WALT 调速器参数
+# 配置单丛集频段与 WALT 调速器参数（v1.1 修复 rtg_k=0 时显式归零，杜绝残留粘滞升频）
 tune_cluster() {
     local p="$1" min_k="$2" max_k="$3" hispeed_k="$4" hispeed_l="$5" up_us="$6" down_us="$7" pl_en="$8" rtg_k="$9"
     [ -n "$p" ] && [ -d "$p" ] || return 0
@@ -92,7 +98,6 @@ tune_cluster() {
     f_min=$(snap_freq "$avail" "$min_k")
     f_max=$(snap_freq "$avail" "$max_k")
     f_hi=$(snap_freq "$avail" "$hispeed_k")
-    f_rtg=$(snap_freq "$avail" "$rtg_k")
 
     w "$p/scaling_governor" "walt"
     w "$p/scaling_max_freq" "$f_max"
@@ -105,7 +110,14 @@ tune_cluster() {
         w "$p/walt/up_rate_limit_us" "$up_us"
         w "$p/walt/down_rate_limit_us" "$down_us"
         w "$p/walt/pl" "$pl_en"
-        [ "$rtg_k" -gt 0 ] && w "$p/walt/rtg_boost_freq" "$f_rtg"
+        if [ -n "$rtg_k" ]; then
+            if [ "$rtg_k" -gt 0 ]; then
+                f_rtg=$(snap_freq "$avail" "$rtg_k")
+                w "$p/walt/rtg_boost_freq" "$f_rtg"
+            else
+                w "$p/walt/rtg_boost_freq" "0"
+            fi
+        fi
     fi
 }
 
@@ -122,33 +134,57 @@ set_walt_migrate() {
     esac
 }
 
-# 配置 Adreno 750 GPU 上限与自动休眠节能
+# 配置 WALT 任务过滤门槛（区分持续轻动画与控制中心突发重渲染的关键开关）
+tune_walt_filter() {
+    local min_boost="$1" min_coloc="$2" grp_up="$3" grp_down="$4"
+    w "/proc/sys/walt/sched_min_task_util_for_boost" "$min_boost"
+    w "/proc/sys/walt/sched_min_task_util_for_colocation" "$min_coloc"
+    w "/proc/sys/walt/sched_group_upmigrate" "$grp_up"
+    w "/proc/sys/walt/sched_group_downmigrate" "$grp_down"
+    w "/proc/sys/walt/sched_boost" "0"
+}
+
+# 配置 Adreno 750 GPU：留足 2K 实时高斯模糊瞬时天花板 + 激进 idle_timer 干完立刻深睡
 tune_gpu() {
-    local max_hz="$1"
+    local max_hz="$1" idle_ms="$2" no_nap="$3" bus_split="$4"
     local gdir="/sys/class/kgsl/kgsl-3d0"
     [ -d "$gdir" ] || return 0
     local avail="$gdir/devfreq/available_frequencies"
     [ -r "$avail" ] || avail="$gdir/gpu_available_frequencies"
-    local f_max
+    local f_max f_min
     f_max=$(snap_freq "$avail" "$max_hz")
+    f_min=$(snap_freq "$avail" 0)
 
     w "$gdir/devfreq/governor" "msm-adreno-tz"
+    w "$gdir/devfreq/min_freq" "$f_min"
     w "$gdir/devfreq/max_freq" "$f_max"
-    w "$gdir/bus_split" "1"
+    w "$gdir/idle_timer" "$idle_ms"
+    w "$gdir/force_no_nap" "$no_nap"
+    w "$gdir/bus_split" "$bus_split"
     w "$gdir/force_clk_on" "0"
     w "$gdir/force_bus_on" "0"
     w "$gdir/force_rail_on" "0"
     w "$gdir/throttling" "1"
 }
 
-# 配置 UCLAMP：兼顾前台丝滑、GKD/DSHGO 无障碍响应、同时严压电商后台偷跑
+# 配置 UCLAMP：
+# - 解除 foreground / top-app / sf 的 uclamp.max 误限位，并同时开启 latency_sensitive=1（根治控制中心下拉卡顿）
+# - 严压 background 上限，压制电商后台偷跑；保留 system-background 给 GKD/DSHGO 无障碍秒响应
 tune_uclamp() {
-    local top_min="$1" top_max="$2" fg_max="$3" bg_max="$4" sysbg_max="$5"
+    local top_min="$1" fg_min="$2" bg_max="$3" sysbg_max="$4"
     w "/dev/cpuctl/top-app/cpu.uclamp.latency_sensitive" "1"
     w "/dev/cpuctl/top-app/cpu.uclamp.min" "$top_min"
-    w "/dev/cpuctl/top-app/cpu.uclamp.max" "$top_max"
-    w "/dev/cpuctl/foreground/cpu.uclamp.min" "0"
-    w "/dev/cpuctl/foreground/cpu.uclamp.max" "$fg_max"
+    w "/dev/cpuctl/top-app/cpu.uclamp.max" "max"
+
+    w "/dev/cpuctl/foreground/cpu.uclamp.latency_sensitive" "1"
+    w "/dev/cpuctl/foreground/cpu.uclamp.min" "$fg_min"
+    w "/dev/cpuctl/foreground/cpu.uclamp.max" "max"
+
+    if [ -d "/dev/cpuctl/sf" ]; then
+        w "/dev/cpuctl/sf/cpu.uclamp.latency_sensitive" "1"
+        w "/dev/cpuctl/sf/cpu.uclamp.max" "max"
+    fi
+
     w "/dev/cpuctl/background/cpu.uclamp.min" "0"
     w "/dev/cpuctl/background/cpu.uclamp.max" "$bg_max"
     w "/dev/cpuctl/system-background/cpu.uclamp.min" "0"
@@ -179,11 +215,9 @@ init_base() {
         w "$blk/queue/iostats" "0"
         w "$blk/queue/read_ahead_kb" "128"
     done
-    # 针对 12G/16G 小米 14 Pro 优化内存回收，减少应用切换与 PRoot 沙箱抖动
     w "/proc/sys/vm/swappiness" "60"
     w "/proc/sys/vm/vfs_cache_pressure" "80"
     w "/proc/sys/vm/page-cluster" "0"
-    # 确保 8 核全部在线
     for c in 0 1 2 3 4 5 6 7; do
         w "/sys/devices/system/cpu/cpu$c/online" "1"
     done
@@ -191,60 +225,60 @@ init_base() {
     ensure_guard
 }
 
-# 1. powersave：静谧续航档（ChatGPT/Gemini/千问/微信/企微/TG/QQ音乐/小黑盒/酷安/超级小爱）
-#    特点：120Hz 依然跟手，压掉 AI 流式输出误升频，system-background 保留 45% 给 GKD 秒跳广告
+# 1. powersave：静谧专注档（Airplane Mode / QQ音乐 / ChatGPT / Gemini / 千问 / 微信 / 企微 / TG / 酷安 / 小黑盒）
+#    - 轻载连续动画（Airplane Mode 倒计时/飞机微动效）与音频解码全落 A520，A720/X4 彻底深睡（uclamp.min=0 + rtg=0 + min_coloc=65）
+#    - 下拉控制中心等突发 2K 高斯模糊直接触发 0ms 瞬时升频 + A720 2.0G + X4 2.05G + GPU 590MHz，干完 0~500us/48ms 瞬降深睡
 apply_powersave() {
-    #           policy         min     max      hispeed  hload up   down  pl rtg
-    tune_cluster "$P_LITTLE"   300000  1500000  1248000  88    500  500   0  1152000
-    tune_cluster "$P_BIG_LOW"  499200  1750000  1344000  88    1000 500   1  1248000
-    tune_cluster "$P_BIG_HIGH" 499200  1850000  1344000  90    1000 500   1  1248000
-    tune_cluster "$P_PRIME"    614400  1800000  1344000  95    2000 500   0  0
-    set_walt_migrate "/proc/sys/walt/sched_upmigrate"   80 88 96
-    set_walt_migrate "/proc/sys/walt/sched_downmigrate" 68 76 86
-    w "/proc/sys/walt/sched_boost" "0"
-    tune_gpu 442000000
-    tune_uclamp "6" "80" "65" "25" "45"
+    #           policy         min     max      hispeed  hload up  down  pl rtg
+    tune_cluster "$P_LITTLE"   300000  1500000  1248000  80    0   0     0  1056000
+    tune_cluster "$P_BIG_LOW"  499200  1900800  1555200  78    0   500   1  0
+    tune_cluster "$P_BIG_HIGH" 499200  2016000  1555200  80    0   500   1  0
+    tune_cluster "$P_PRIME"    614400  2050000  1555200  84    0   0     1  0
+    set_walt_migrate "/proc/sys/walt/sched_upmigrate"   72 82 90
+    set_walt_migrate "/proc/sys/walt/sched_downmigrate" 60 70 80
+    tune_walt_filter 45 65 95 80
+    tune_gpu 590000000 48 0 1
+    tune_uclamp "0" "0" "25" "45"
 }
 
-# 2. balance：灵动甜点档·默认（QQ/抖音/B站/淘宝/京东/拼多多/美团/闲鱼/淘宝闪购/DSHGO常规/桌面）
-#    特点：A720 甜点扛起 120Hz 信息流与直播渲染，X4 锁 2.35G 拐点，后台严压 30%
+# 2. balance：灵动甜点档·默认（桌面 / QQ / 抖音 / B站 / 电商全家桶 / DSHGO 日常）
+#    - 0ms 瞬时升频 + X4 轻度 rtg_boost + GPU 680MHz(64ms休眠)：控制中心下拉与信息流 120Hz 零卡顿，同时比 v1.0 降低空载底噪
 apply_balance() {
-    tune_cluster "$P_LITTLE"   300000  1650000  1344000  85    500  1000  0  1248000
-    tune_cluster "$P_BIG_LOW"  499200  2250000  1612800  82    500  1000  1  1555200
-    tune_cluster "$P_BIG_HIGH" 499200  2400000  1612800  84    500  1000  1  1555200
-    tune_cluster "$P_PRIME"    614400  2360000  1728000  90    1000 500   1  0
-    set_walt_migrate "/proc/sys/walt/sched_upmigrate"   70 82 92
-    set_walt_migrate "/proc/sys/walt/sched_downmigrate" 56 68 80
-    w "/proc/sys/walt/sched_boost" "0"
-    tune_gpu 550000000
-    tune_uclamp "10" "max" "80" "30" "50"
+    tune_cluster "$P_LITTLE"   300000  1650000  1344000  78    0   500   0  1248000
+    tune_cluster "$P_BIG_LOW"  499200  2250000  1612800  75    0   1000  1  1555200
+    tune_cluster "$P_BIG_HIGH" 499200  2400000  1728000  78    0   1000  1  1612800
+    tune_cluster "$P_PRIME"    614400  2457600  1728000  82    0   500   1  1440000
+    set_walt_migrate "/proc/sys/walt/sched_upmigrate"   66 78 88
+    set_walt_migrate "/proc/sys/walt/sched_downmigrate" 54 66 76
+    tune_walt_filter 25 35 85 70
+    tune_gpu 680000000 64 0 1
+    tune_uclamp "6" "0" "30" "50"
 }
 
-# 3. performance：赛道冰封稳帧档（专调《真实赛车3》120Hz 稳帧 & DSHGO 中重载沙箱）
-#    特点：针对 RR3 重单核+中负载特性，X4 锁 2.55G 甜点 + GPU 680M，拉满 1% Low 稳帧且冰凉
+# 3. performance：赛道冰封稳帧档（《真实赛车3》120Hz 稳帧 & DSHGO 中重载沙箱）
 apply_performance() {
-    tune_cluster "$P_LITTLE"   300000  1680000  1344000  80    0    2000  1  1344000
-    tune_cluster "$P_BIG_LOW"  499200  2260000  1728000  78    0    2500  1  1612800
-    tune_cluster "$P_BIG_HIGH" 499200  2460000  1804800  80    0    2500  1  1728000
-    tune_cluster "$P_PRIME"    614400  2560000  1900800  84    500  2000  1  1728000
-    set_walt_migrate "/proc/sys/walt/sched_upmigrate"   62 74 84
-    set_walt_migrate "/proc/sys/walt/sched_downmigrate" 50 62 72
-    w "/proc/sys/walt/sched_boost" "0"
-    tune_gpu 680000000
-    tune_uclamp "18" "max" "85" "25" "45"
+    tune_cluster "$P_LITTLE"   300000  1680000  1344000  75    0   2000  1  1344000
+    tune_cluster "$P_BIG_LOW"  499200  2260000  1728000  75    0   2500  1  1612800
+    tune_cluster "$P_BIG_HIGH" 499200  2460000  1804800  78    0   2500  1  1728000
+    tune_cluster "$P_PRIME"    614400  2560000  1900800  80    0   2000  1  1728000
+    set_walt_migrate "/proc/sys/walt/sched_upmigrate"   60 72 82
+    set_walt_migrate "/proc/sys/walt/sched_downmigrate" 48 60 70
+    tune_walt_filter 15 20 75 60
+    tune_gpu 680000000 80 0 1
+    tune_uclamp "18" "0" "25" "45"
 }
 
-# 4. fast：全核脉冲档（DSHGO 本地 PRoot 编译/重任务、视频导出、其他重载 3D 游戏应急）
+# 4. fast：全核脉冲档（DSHGO 本地 PRoot 编译/重任务、视频导出、重载 3D 游戏应急）
 apply_fast() {
-    tune_cluster "$P_LITTLE"   300000  2050000  1555200  75    0    4000  1  1440000
-    tune_cluster "$P_BIG_LOW"  499200  2956800  2112000  75    0    4000  1  1900800
-    tune_cluster "$P_BIG_HIGH" 499200  3148800  2265600  75    0    4000  1  1900800
-    tune_cluster "$P_PRIME"    614400  3302400  2457600  80    0    3000  1  2112000
+    tune_cluster "$P_LITTLE"   300000  2050000  1555200  72    0   4000  1  1440000
+    tune_cluster "$P_BIG_LOW"  499200  2956800  2112000  72    0   4000  1  1900800
+    tune_cluster "$P_BIG_HIGH" 499200  3148800  2265600  72    0   4000  1  1900800
+    tune_cluster "$P_PRIME"    614400  3302400  2457600  76    0   3000  1  2112000
     set_walt_migrate "/proc/sys/walt/sched_upmigrate"   55 68 78
     set_walt_migrate "/proc/sys/walt/sched_downmigrate" 42 55 65
-    w "/proc/sys/walt/sched_boost" "0"
-    tune_gpu 903000000
-    tune_uclamp "30" "max" "90" "20" "40"
+    tune_walt_filter 10 15 65 50
+    tune_gpu 903000000 100 1 0
+    tune_uclamp "30" "0" "20" "40"
 }
 
 detect_clusters

@@ -8,7 +8,7 @@ DEV=$(getprop ro.product.device)
 PLAT=$(getprop ro.board.platform)
 
 ui_print "=============================================="
-ui_print "  Shennong AeroPulse v1.0 (定制能效脉冲调度)"
+ui_print "  Shennong AeroPulse v1.1 (定制能效脉冲调度)"
 ui_print "=============================================="
 ui_print "- 检测到机型: ${DEV:-unknown} | 平台: ${PLAT:-unknown}"
 
