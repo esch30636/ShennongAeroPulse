@@ -60,3 +60,7 @@
 1. 下载 `ShennongAeroPulse_v1.1.zip`，在 **KernelSU 管理器 → 模块 → 从本地安装** 直接覆盖刷入。
 2. **无需重启**：回到模块列表点击本模块的 **「操作 / Action」** 按钮立即重载 v1.1 参数。
 3. 打开 **Scene → 性能配置** 确认已选中 `Shennong AeroPulse v1.1 (定制版)`，在「应用配置」中为 **Airplane Mode** 补上 **`powersave` + `60Hz`**，并按上文关闭 QQ 音乐软件音效与悬浮歌词即可体验脱胎换骨的功耗与控制中心手感。
+
+---
+
+> 本文档受本仓库 **[MITNC-1.0](LICENSE)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`）协议约束。

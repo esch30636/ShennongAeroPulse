@@ -1,5 +1,7 @@
 # Shennong AeroPulse v1.1
 
+[![License: MITNC-1.0](https://img.shields.io/badge/License-MITNC--1.0-red.svg)](LICENSE)
+
 专为 **小米 14 Pro（`shennong` / 骁龙 8 Gen 3 `SM8650`）** 打造的 **KernelSU + Scene + LSPosed** 四丛集能效脉冲调度与软温控闭环模块。
 
 > 面向 **临时 Root（KernelSU）** 深度优化：**零系统分区修改**、全量 `/data` 与 KSU 模块化托管、支持 KernelSU **【操作 / Action】免重启一键激活**，普通重启即 100% 回归原厂状态。
@@ -38,3 +40,11 @@
 2. 打开 **KernelSU 管理器 → 模块 → 从本地安装** 刷入（升级直接覆盖刷入即可）。
 3. **无需重启**：点击本模块的 **「操作 / Action」** 按钮立即生效并输出四丛集与温控守护自检信息。
 4. 打开 **Scene → 性能配置**，选用外部调度 **`Shennong AeroPulse v1.1 (定制版)`**（关闭 Scene 内置调度引擎防冲突）。
+
+---
+
+## 许可协议 (License)
+
+本仓库全部源码、脚本、配置与文档均采用 **[MIT + NO CLAUDE License (MITNC-1.0)](LICENSE)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.0`，源仓库：[the-shop/mitnc](https://github.com/the-shop/mitnc/blob/main/versions/MITNC-1.0/LICENSE)）。
+
+所有副本、二次分发与衍生作品必须完整保留版权声明与 [`LICENSE`](LICENSE)（含第 2 条排除与权利保留条款）。

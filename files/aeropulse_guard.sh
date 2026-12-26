@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # ==============================================================================
 # Shennong AeroPulse Soft-Thermal Closed-Loop Guardian
 # 息屏零唤醒休眠 + 亮屏 3 阶平滑温控（含 2.0°C 迟滞防抖，抢在 mi_thermald 之前稳压降温）

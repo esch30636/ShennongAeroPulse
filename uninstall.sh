@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # KernelSU 模块卸载清理脚本（零残留还原）
 
 STATE_DIR="/data/adb/shennong_aeropulse"

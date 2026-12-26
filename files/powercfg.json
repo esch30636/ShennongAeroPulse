@@ -10,5 +10,6 @@
   "module": "shennong_aeropulse",
   "state": "/data/adb/shennong_aeropulse/current_mode",
   "entry": "/data/powercfg.sh",
+  "license": "LicenseRef-MITNC-1.0",
   "projectUrl": "https://github.com/esch30636/ShennongAeroPulse"
 }

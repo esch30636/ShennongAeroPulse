@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # KernelSU Manager【操作 / Action】按钮脚本：临时 Root 下免重启一键激活并输出实机诊断
 
 STATE_DIR="/data/adb/shennong_aeropulse"

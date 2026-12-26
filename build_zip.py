@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 """Package ShennongAeroPulse into a KernelSU-flashable zip with pure LF and POSIX 0755/0644 modes."""
 
 import json
@@ -9,6 +11,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 OUT_ZIP = os.path.join(os.path.dirname(ROOT), "ShennongAeroPulse_v1.1.zip")
 
 INCLUDE_FILES = [
+    "LICENSE",
     "module.prop",
     "customize.sh",
     "service.sh",

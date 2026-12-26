@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # KernelSU 开机自动拉起（临时 Root 每次引导进入 Root 环境时自动初始化）
 
 MODDIR="${0%/*}"

@@ -1,4 +1,6 @@
 #!/system/bin/sh
+# SPDX-License-Identifier: LicenseRef-MITNC-1.0
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 # ==============================================================================
 # Shennong AeroPulse v1.1 (Custom Edition)
 # Target: Xiaomi 14 Pro (shennong / Snapdragon 8 Gen 3 SM8650 / 1+3+2+2)
